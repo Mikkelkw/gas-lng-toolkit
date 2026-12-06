@@ -44,8 +44,10 @@ describe('landing page live figures', () => {
     expect(res.best.route.id).toBe('nwe');
     expect(f.value).toBe('Northwest Europe');
     expect(f.detail).toBe(`Ahead of the best Asia route by $${(res.europe.netback - res.bestAsia.netback).toFixed(2)}/MMBtu, default inputs.`);
-    const oldest = [assumptionItems.henryHub, assumptionItems.ttf, assumptionItems.jkm, assumptionItems.eurusd].map((i) => i.asOf).sort()[0];
-    expect(f.dated).toContain(new Date(`${oldest}T00:00:00Z`).getUTCFullYear().toString());
+    // Each price source is dated separately; TTF and JKM are labelled as manual snapshots.
+    const items = { ...assumptionItems, henryHub: { ...assumptionItems.henryHub, asOf: '2026-12-01' }, eurusd: { ...assumptionItems.eurusd, asOf: '2026-12-04' },
+      ttf: { ...assumptionItems.ttf, asOf: '2026-11-20' }, jkm: { ...assumptionItems.jkm, asOf: '2026-11-21' } };
+    expect(netbackFigure(items, defaultRoutes).dated).toBe('Henry Hub 1 Dec, EUR/USD 4 Dec (daily). TTF and JKM: manual snapshot, 20 Nov.');
   });
 
   it('netback figure names the canal when Asia wins', () => {

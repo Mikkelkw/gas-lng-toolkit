@@ -143,3 +143,21 @@ def test_committed_model_json_is_consistent():
                          daily_demand=p["dailyDemand"], scenario=p["scenario"])
     assert path[-1]["storage"] == pytest.approx(m["parity"]["expected"]["endStorage"], abs=1e-9)
     assert m["fit"]["r2"] > 0.5 and len(m["fit"]["winters"]) >= 5
+
+
+def test_winter_to_date_is_exact_for_a_perfect_model_and_skips_summer():
+    data, storage, weather = synthetic(noise=0.0)
+    f = model.fit(data, [2019, 2020, 2021, 2022, 2023])
+    coef = {"a": f.a, "b": f.b, "c": f.c}
+    normals = model.normal_temps(data, [2019, 2020, 2021, 2022, 2023])
+    # Cut the data on 20 Dec 2024: 81 days of winter 2024/25.
+    data.as_of = "2024-12-20"
+    t = model.winter_to_date(data, coef, normals)
+    assert t["winter"] == "2024/25" and t["days"] == 81 and t["end"] == "2024-12-20"
+    # The synthetic LNG deviation uses the full-winter mean, the check uses the mean so far,
+    # so allow the small difference that creates.
+    assert abs(t["actualWeather"]["errorTwh"]) < 0.3 * 81 * 0.5
+    data.as_of = "2024-10-05"
+    assert model.winter_to_date(data, coef, normals) is None  # fewer than 14 days
+    data.as_of = "2024-06-30"
+    assert model.winter_to_date(data, coef, normals) is None  # no winter in progress

@@ -15,10 +15,17 @@ export interface LiveFigure {
   detail: string;
   /** "Gas day 19 Nov 2026" or similar. Null if there is no data. */
   dated: string | null;
+  /** True when a daily source behind the figure is stale (failed fetch or older than its normal lag). */
+  stale?: boolean;
 }
 
 export function fmtDay(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** "1 Dec": the year is clear from context on the landing page. */
+export function fmtShort(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 const NORMAL: Scenario = { tempDelta: 0, lngPct: 0, disruptionTwh: 0, disruptionStart: null, disruptionDays: null, demandResponsePct: 0 };
@@ -41,14 +48,13 @@ export function netbackFigure(items: Record<InputKey, AssumptionItem>, routes: D
   const gap = res.best.netback - other.netback;
   const versus = best.market === 'ttf' ? 'the best Asia route' : 'Europe';
   const where = best.via === 'direct' ? best.destination : `${best.destination} via ${best.via}`;
-  // The figure is only as fresh as its oldest price input.
-  const priceKeys: InputKey[] = ['henryHub', 'ttf', 'jkm', 'eurusd'];
-  const oldest = priceKeys.map((k) => items[k].asOf).sort()[0];
+  // Each price input carries its own date: Henry Hub and EUR/USD refresh daily, TTF and JKM are manual snapshots.
+  const snap = [items.ttf.asOf, items.jkm.asOf].sort()[0];
   return {
     label: 'Best destination for a US cargo',
     value: where,
     detail: `Ahead of ${versus} by ${fmtUsd(gap)}/MMBtu, default inputs.`,
-    dated: `Prices as of ${fmtDay(oldest)}`,
+    dated: `Henry Hub ${fmtShort(items.henryHub.asOf)}, EUR/USD ${fmtShort(items.eurusd.asOf)} (daily). TTF and JKM: manual snapshot, ${fmtShort(snap)}.`,
   };
 }
 

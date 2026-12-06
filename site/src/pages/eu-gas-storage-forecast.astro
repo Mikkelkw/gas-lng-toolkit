@@ -5,14 +5,12 @@ import StorageTool from '../components/StorageTool';
 import StorageMethod from '../components/StorageMethod.astro';
 import model from '../../../data/model.json';
 import { PAGES } from '../lib/pages';
-import { buildStoragePayload, type ModelFile, type StatusFile, type StorageFile, type WeatherFile } from '../lib/storagePayload';
+import SourceDates from '../components/SourceDates.astro';
+import { pick } from '../lib/freshness';
+import { sources, status, storage, weather } from '../lib/siteData';
+import { buildStoragePayload, type ModelFile } from '../lib/storagePayload';
 import '../styles/tool.css';
 
-const files = import.meta.glob<unknown>('../../public/data/{storage,weather,status}.json', { eager: true, import: 'default' });
-const pick = <T,>(name: string) => (Object.entries(files).find(([k]) => k.endsWith(`/${name}.json`))?.[1] ?? null) as T | null;
-const storage = pick<StorageFile>('storage');
-const weather = pick<WeatherFile>('weather');
-const status = pick<StatusFile>('status');
 const data = storage && weather ? buildStoragePayload(storage, weather, model as unknown as ModelFile, status) : null;
 ---
 <Base page="storage">
@@ -25,6 +23,7 @@ const data = storage && weather ? buildStoragePayload(storage, weather, model as
   </p>
 
   <DataAge status={status} />
+  <SourceDates rows={pick(sources, ['storage', 'lng', 'weather'])} />
 
   {data ? (
     <StorageTool client:load data={data} />

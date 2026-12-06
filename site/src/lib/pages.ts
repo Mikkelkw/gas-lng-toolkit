@@ -64,12 +64,21 @@ export const PAGES = {
   },
 } satisfies Record<string, PageMeta>;
 
+/** Social preview image (public/og-image.png, built by scripts/build-og.mjs). */
+export const OG_IMAGE = {
+  path: '/og-image.png',
+  width: 1200,
+  height: 630,
+  alt: 'LNG Toolkit: US LNG netback calculator and EU gas storage forecast, built on public data.',
+};
+
 export const NAV: PageMeta[] = [PAGES.netback, PAGES.storage, PAGES.learn, PAGES.methodology, PAGES.about];
 
 /** Old paths and where they now live. Served as 301s by functions/_middleware.ts (public/_redirects is the fallback when Functions do not run). */
 export const REDIRECTS: [string, string][] = [
   ['/netback', PAGES.netback.path],
   ['/storage', PAGES.storage.path],
+  ['/learn', PAGES.learn.path],
 ];
 
 export function canonical(path: string): string {

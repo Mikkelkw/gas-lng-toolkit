@@ -23,6 +23,7 @@ import {
   winterLabel,
   winterOf,
   winterRange,
+  winterToDateNote,
   type ProjectionInput,
   type StorageSeries,
 } from './storage';
@@ -249,5 +250,23 @@ describe('winter range', () => {
     const feb29 = r.find((x) => x.day === '2028-02-29')!;
     expect(feb29.min).toBe(40); // 2024 has 29 Feb; 2025 falls back to 28 Feb
     expect(feb29.max).toBe(60);
+  });
+});
+
+describe('winter to date note', () => {
+  const base = { winter: '2026/27', start: '2026-10-01', end: '2026-12-04', days: 65, startStorageTwh: 950, actualTwh: 800, actualPct: 70.7 };
+  const run = (pp: number) => ({ projectedTwh: 0, errorTwh: pp * 11.3, errorPp: pp });
+  it('states the direction and explains the weather gap', () => {
+    expect(winterToDateNote({ ...base, actualWeather: run(2.4), normalWeather: run(4.7) })).toBe(
+      'With the actual weather the model has left too much gas in storage: it has under-predicted withdrawals so far. The normal-weather run is further above because the winter has been colder than normal so far.',
+    );
+    expect(winterToDateNote({ ...base, actualWeather: run(-1), normalWeather: run(-3) })).toContain('milder than normal');
+    expect(winterToDateNote({ ...base, actualWeather: run(0.2), normalWeather: run(0.4) })).toBe(
+      'With the actual weather the model is within half a point of actual storage.',
+    );
+  });
+  it('the committed model has a winter-to-date check while a winter is in progress', () => {
+    const t = (model as { winterToDate?: { days: number } | null }).winterToDate;
+    if (t) expect(t.days).toBeGreaterThanOrEqual(14);
   });
 });

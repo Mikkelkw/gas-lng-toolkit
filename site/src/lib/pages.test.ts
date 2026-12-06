@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PAGES, REDIRECTS, SITE_NAME, canonical, websiteJsonLd } from './pages';
+import { OG_IMAGE, PAGES, REDIRECTS, SITE_NAME, canonical, websiteJsonLd } from './pages';
 
 const pages = Object.values(PAGES);
 
@@ -72,5 +72,21 @@ describe('feature-request invitation', () => {
     const about = readFileSync('src/pages/about.astro', 'utf-8');
     expect(about).toContain('<h2>Suggest a feature</h2>');
     expect(about).toContain(link);
+  });
+});
+
+describe('social preview and routing', () => {
+  it('OG image exists at the declared size (read from the PNG header)', () => {
+    const png = readFileSync(`public${OG_IMAGE.path}`);
+    expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([OG_IMAGE.width, OG_IMAGE.height]);
+    expect(canonical(OG_IMAGE.path)).toBe('https://lngtoolkit.com/og-image.png');
+  });
+  it('/learn and /learn/ redirect to the primer', () => {
+    expect(REDIRECTS).toContainEqual(['/learn', '/learn/lng-trading-basics/']);
+  });
+  it('a 404 page exists, so unknown paths return 404 rather than the home page', () => {
+    const src = readFileSync('src/pages/404.astro', 'utf-8');
+    expect(src).toContain('noindex');
   });
 });

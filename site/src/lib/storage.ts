@@ -320,3 +320,46 @@ export const DELIVERABILITY_NOTE =
 export function inDeliverabilityZone(fullPct: number): boolean {
   return fullPct <= DELIVERABILITY_PCT;
 }
+
+// ------------------------------------------------------------------ winter to date
+
+export interface WinterToDateRun {
+  projectedTwh: number;
+  errorTwh: number;
+  errorPp: number;
+}
+
+/** Out-of-sample check on the winter in progress, written by pipeline/model.py. */
+export interface WinterToDate {
+  winter: string;
+  start: string;
+  end: string;
+  days: number;
+  startStorageTwh: number;
+  actualTwh: number;
+  actualPct: number;
+  actualWeather: WinterToDateRun;
+  normalWeather: WinterToDateRun;
+}
+
+/**
+ * One or two sentences on the winter-to-date check, driven by the signs. The LNG deviation sums
+ * to zero over the period, so the gap between the two runs comes from temperature alone.
+ */
+export function winterToDateNote(t: WinterToDate, tolPp = 0.5): string {
+  const a = t.actualWeather.errorPp;
+  const first =
+    a > tolPp
+      ? 'With the actual weather the model has left too much gas in storage: it has under-predicted withdrawals so far.'
+      : a < -tolPp
+        ? 'With the actual weather the model has left too little gas in storage: it has over-predicted withdrawals so far.'
+        : 'With the actual weather the model is within half a point of actual storage.';
+  const gap = t.normalWeather.errorPp - a;
+  const second =
+    gap > tolPp
+      ? ' The normal-weather run is further above because the winter has been colder than normal so far.'
+      : gap < -tolPp
+        ? ' The normal-weather run is lower because the winter has been milder than normal so far.'
+        : '';
+  return first + second;
+}

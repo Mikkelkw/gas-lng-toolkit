@@ -1,0 +1,108 @@
+---
+/**
+ * "Data as of" list: one row per source with its date and status, so a stale input is obvious.
+ * Rows come from src/lib/freshness.ts (computed at build time; the site rebuilds with each refresh).
+ */
+import { STATE_LABEL, type SourceDate } from '../lib/freshness';
+
+interface Props {
+  rows: SourceDate[];
+  heading?: string;
+  /** Heading level inside the page. */
+  level?: 'h2' | 'h3';
+  id?: string;
+}
+const { rows, heading = 'Data as of', level = 'h2', id = 'data-as-of' } = Astro.props;
+const H = level;
+const fmt = (iso: string | null) =>
+  iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'No data';
+const stale = rows.filter((r) => r.state === 'stale');
+const snaps = rows.filter((r) => r.state === 'snapshot' || r.state === 'old-snapshot');
+const oldSnaps = snaps.filter((r) => r.state === 'old-snapshot');
+const SHORT: Partial<Record<SourceDate['id'], string>> = { ttf: 'TTF', jkm: 'JKM proxy', charterRate: 'charter rate' };
+const names = (rs: SourceDate[]) => rs.map((r) => SHORT[r.id] ?? r.label).join(', ').replace(/, ([^,]*)$/, ' and $1');
+const ages = oldSnaps.map((r) => r.ageDays ?? 0);
+const ageText = ages.length && Math.min(...ages) !== Math.max(...ages) ? `${Math.min(...ages)} to ${Math.max(...ages)} days old` : `${ages[0]} days old`;
+const snapNote = snaps.length
+  ? `${oldSnaps.length ? `${names(oldSnaps)}: ${ageText}. ` : ''}Snapshots are entered by hand because no free daily source exists: TTF and JKM are licensed assessments, charter rates come from weekly broker commentary. Enter your own levels in the calculator.`
+  : '';
+---
+<section class="source-dates" aria-labelledby={id}>
+  <H id={id} class="sd-heading">{heading}</H>
+  <ul>
+    {rows.map((r) => (
+      <li class={`sd-row sd-${r.state}`} title={r.note}>
+        <span class="sd-label">{r.label} <span class="sd-provider">({r.provider})</span></span>
+        <span class="sd-date">{fmt(r.asOf)}</span>
+        <span class="sd-badge">{STATE_LABEL[r.state]}</span>
+      </li>
+    ))}
+  </ul>
+  {(stale.length > 0 || snapNote) && (
+    <ul class="sd-notes">
+      {stale.map((r) => (
+        <li class="sd-warn"><strong>{r.label}:</strong> {r.note}</li>
+      ))}
+      {snapNote && <li class={oldSnaps.length ? 'sd-warn' : 'sd-info'}>{snapNote}</li>}
+    </ul>
+  )}
+</section>
+
+<style>
+  .source-dates {
+    margin: 16px 0;
+    padding: 10px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 0.85rem;
+    color: var(--ink);
+  }
+  .sd-heading {
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 6px;
+  }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .sd-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 4px 12px;
+    align-items: baseline;
+    padding: 4px 0;
+    border-top: 1px solid var(--line);
+  }
+  .sd-row:first-child { border-top: 0; }
+  .sd-provider { color: var(--muted); }
+  .sd-date { font-family: 'IBM Plex Mono', ui-monospace, monospace; white-space: nowrap; }
+  .sd-badge {
+    justify-self: end;
+    min-width: 7.5em;
+    text-align: center;
+    font-size: 0.75rem;
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    white-space: nowrap;
+  }
+  .sd-current .sd-badge { background: var(--teal-soft); border-color: #b9d6cf; }
+  .sd-stale .sd-badge,
+  .sd-old-snapshot .sd-badge { background: #f6edd3; border-color: var(--brass); font-weight: 600; }
+  .sd-stale .sd-date,
+  .sd-old-snapshot .sd-date { font-weight: 500; }
+  .sd-notes { margin-top: 8px; }
+  .sd-notes li { padding: 4px 8px; margin-top: 4px; border-left: 4px solid var(--line); }
+  .sd-notes .sd-warn { background: #f6edd3; border-left-color: var(--brass); }
+  .sd-notes .sd-info { color: var(--muted); }
+  @media (max-width: 480px) {
+    .sd-row { grid-template-columns: 1fr auto; }
+    .sd-label { grid-column: 1 / -1; }
+    .sd-date { grid-column: 1; }
+    .sd-badge { grid-column: 2; }
+  }
+</style>

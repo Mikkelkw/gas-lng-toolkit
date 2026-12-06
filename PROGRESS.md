@@ -121,3 +121,4 @@
 - 2026-11-21: Favicon set, web manifest and home-page WebSite JSON-LD added; deployed and checked live.
 - 2026-11-22: GitHub links removed from the site. Daily refresh moved to 05:17 and 14:43 UTC; staleness notice on home and storage pages.
 - 2026-11-22: Feature-request invitation in the footer and on the about page.
+- 2026-12-06: Data freshness audit: per-source "Data as of" panel and stale flags, pipeline error log, winter-to-date model check, real 404 page, /learn redirect, OG image.

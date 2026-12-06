@@ -235,6 +235,56 @@ def backtest(data: Data, test_winter: int) -> dict[str, Any]:
     }
 
 
+MIN_TRACKING_DAYS = 14
+
+
+def winter_to_date(data: Data, coef: dict[str, float], normals: dict[str, list[float]]) -> dict[str, Any] | None:
+    """Out-of-sample check on the winter in progress: run from 1 October to the latest day with
+    storage, temperature and LNG send-out, and compare with actual storage on that day.
+
+    The coefficients come from complete winters only, so this winter is not in the fit.
+    The LNG deviation is measured against this winter's average so far (the full-winter average
+    is not known yet). Returns None outside October to March or with fewer than 14 days.
+    """
+    y = winter_of(date.fromisoformat(data.as_of))
+    if y is None:
+        return None
+    prev_day = date(y, 9, 30).isoformat()
+    if prev_day not in data.storage:
+        return None
+    ds: list[str] = []
+    for d in winter_days(y):
+        iso = d.isoformat()
+        if iso > data.as_of or not (iso in data.storage and iso in data.temp and iso in data.lng):
+            break
+        ds.append(iso)
+    if len(ds) < MIN_TRACKING_DAYS:
+        return None
+    end = ds[-1]
+    actual = data.storage[end]
+    lng_mean = float(np.mean([data.lng[d] for d in ds]))
+    common = dict(start_day=prev_day, start_storage=data.storage[prev_day], wgv=data.wgv, end_day=end,
+                  coef=coef, normals=normals, forecast={}, recent_lng=0.0, daily_demand=0.0, scenario={})
+    perfect = project(**common, hdd_override={d: hdd(data.temp[d]) for d in ds},
+                      lng_dev_override={d: data.lng[d] - lng_mean for d in ds})[-1]["storage"]
+    normal = project(**common)[-1]["storage"]
+
+    def err(p: float) -> dict[str, float]:
+        return {"projectedTwh": round(p, 1), "errorTwh": round(p - actual, 1), "errorPp": round(100 * (p - actual) / data.wgv, 1)}
+
+    return {
+        "winter": winter_label(y),
+        "start": date(y, 10, 1).isoformat(),
+        "end": end,
+        "days": len(ds),
+        "startStorageTwh": round(data.storage[prev_day], 1),
+        "actualTwh": round(actual, 1),
+        "actualPct": round(100 * actual / data.wgv, 1),
+        "actualWeather": err(perfect),
+        "normalWeather": err(normal),
+    }
+
+
 # ------------------------------------------------------------------ main
 
 def build_model(storage: dict, weather: dict) -> dict[str, Any]:
@@ -276,6 +326,7 @@ def build_model(storage: dict, weather: dict) -> dict[str, Any]:
         "annualConsumptionTwh": data.annual_consumption,
         "presets": PRESETS,
         "backtest": backtest(data, winters[-1]),
+        "winterToDate": winter_to_date(data, coef, normals),
         "parity": {
             "inputs": {
                 "startDay": parity_inputs["start_day"], "startStorage": parity_inputs["start_storage"],
@@ -311,6 +362,11 @@ def main() -> int:
     for c in bt["cases"]:
         print(f"       back-test {bt['winter']} from {c['start']}: actual weather {c['actualWeather']['errorTwh']:+.1f} TWh "
               f"({c['actualWeather']['errorPp']:+.1f} pp), normal weather {c['normalWeather']['errorTwh']:+.1f} TWh")
+    t = model.get("winterToDate")
+    if t:
+        print(f"       winter to date {t['winter']} ({t['days']} days to {t['end']}): actual weather "
+              f"{t['actualWeather']['errorTwh']:+.1f} TWh ({t['actualWeather']['errorPp']:+.1f} pp), "
+              f"normal weather {t['normalWeather']['errorTwh']:+.1f} TWh ({t['normalWeather']['errorPp']:+.1f} pp)")
     return 0
 
 

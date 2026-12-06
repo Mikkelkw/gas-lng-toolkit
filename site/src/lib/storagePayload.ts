@@ -51,6 +51,9 @@ export interface StatusFile {
   updated?: string;
   storage?: { ok: boolean; lastSuccess?: string; error?: string | null };
   weather?: { ok: boolean; lastSuccess?: string; error?: string | null };
+  market?: { ok: boolean; lastSuccess?: string; error?: string | null };
+  /** Most recent failures, newest first (pipeline/build.py keeps the last 20). */
+  log?: { at: string; source: string; error: string }[];
 }
 
 export interface StoragePayload {

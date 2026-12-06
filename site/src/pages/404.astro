@@ -1,0 +1,26 @@
+---
+/**
+ * Cloudflare Pages serves 404.html with a 404 status for unknown paths. Without it, Pages
+ * falls back to the home page with a 200, which search engines treat as soft 404s.
+ */
+import Base from '../layouts/Base.astro';
+import { NAV, PAGES, SITE_NAME } from '../lib/pages';
+import '../styles/prose.css';
+
+const meta = {
+  path: '/404/',
+  title: `Page not found | ${SITE_NAME}`,
+  description: 'This page does not exist. Use the links to find the LNG netback calculator, the EU gas storage forecast or the primer.',
+  priority: 0,
+};
+---
+<Base meta={meta} noindex>
+  <article class="prose">
+    <h1>Page not found</h1>
+    <p class="lead">There is no page at this address. It may have moved.</p>
+    <ul>
+      <li><a href={PAGES.home.path}>Home</a></li>
+      {NAV.map((p) => <li><a href={p.path}>{p.nav}</a></li>)}
+    </ul>
+  </article>
+</Base>

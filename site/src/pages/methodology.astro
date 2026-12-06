@@ -2,19 +2,26 @@
 import Base from '../layouts/Base.astro';
 import NetbackMethod from '../components/NetbackMethod.astro';
 import StorageMethod from '../components/StorageMethod.astro';
+import { SNAPSHOT_OLD_DAYS, STATE_LABEL, pick, type SourceId } from '../lib/freshness';
 import { PAGES } from '../lib/pages';
+import { items, sources, status } from '../lib/siteData';
 import '../styles/tool.css';
 import '../styles/prose.css';
 
-const status = Object.values(import.meta.glob<Record<string, { ok?: boolean; lastSuccess?: string }>>('../../public/data/status.json', { eager: true, import: 'default' }))[0] ?? {};
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC' : 'n/a');
-const sources = [
-  ['Henry Hub spot', 'EIA API v2, series RNGWHHD', 'Daily', 'Source: EIA', 'market'],
-  ['EUR/USD', 'ECB euro foreign exchange reference rates', 'Working days', 'Source: ECB', 'market'],
-  ['EU gas storage', 'GIE AGSI+, EU aggregate', 'Daily', 'Source: GIE AGSI+', 'storage'],
-  ['EU LNG send-out', 'GIE ALSI, EU aggregate', 'Daily', 'Source: GIE ALSI', 'storage'],
-  ['Temperatures', 'Open-Meteo forecast and historical APIs, 16 cities', 'Daily', 'Weather data: Open-Meteo (CC BY 4.0)', 'weather'],
+const fmtDay = (iso: string | null) =>
+  iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'No data';
+// Fetched daily by the pipeline: [source id, what, source, frequency, attribution, status.json key]
+const daily: [SourceId, string, string, string, string, 'market' | 'storage' | 'weather'][] = [
+  ['henryHub', 'Henry Hub spot', 'EIA API v2, series RNGWHHD', 'Daily, published weekly', 'Source: EIA', 'market'],
+  ['eurusd', 'EUR/USD', 'ECB euro foreign exchange reference rates', 'Working days', 'Source: ECB', 'market'],
+  ['storage', 'EU gas storage', 'GIE AGSI+, EU aggregate', 'Daily', 'Source: GIE AGSI+', 'storage'],
+  ['lng', 'EU LNG send-out', 'GIE ALSI, EU aggregate', 'Daily', 'Source: GIE ALSI', 'storage'],
+  ['weather', 'Temperatures', 'Open-Meteo forecast and historical APIs, 16 cities', 'Daily', 'Weather data: Open-Meteo (CC BY 4.0)', 'weather'],
 ];
+const row = (id: SourceId) => sources.find((r) => r.id === id)!;
+const snapshots = pick(sources, ['ttf', 'jkm', 'charterRate']);
+const log = (status?.log ?? []).slice(0, 10);
 ---
 <Base page="methodology">
   <div class="prose">
@@ -39,20 +46,48 @@ const sources = [
   </div>
   <div class="table-wrap" role="region" aria-label="Data sources" tabindex="0">
     <table class="sources">
-      <thead><tr><th scope="col">Data</th><th scope="col">Source</th><th scope="col">Frequency</th><th scope="col">Attribution</th><th scope="col">Last successful refresh</th></tr></thead>
+      <thead><tr><th scope="col">Data</th><th scope="col">Source</th><th scope="col">Frequency</th><th scope="col">Data as of</th><th scope="col">Status</th><th scope="col">Last successful refresh</th><th scope="col">Attribution</th></tr></thead>
       <tbody>
-        {sources.map(([what, src, freq, attr, key]) => (
-          <tr><th scope="row">{what}</th><td>{src}</td><td>{freq}</td><td>{attr}</td><td class="nowrap">{fmt(status[key]?.lastSuccess)}</td></tr>
+        {daily.map(([id, what, src, freq, attr, key]) => (
+          <tr class={row(id).state === 'stale' ? 'stale-row' : undefined}>
+            <th scope="row">{what}</th><td>{src}</td><td>{freq}</td><td class="nowrap">{fmtDay(row(id).asOf)}</td>
+            <td>{STATE_LABEL[row(id).state]}{row(id).state === 'stale' && <>: {row(id).note}</>}</td>
+            <td class="nowrap">{fmt(status?.[key]?.lastSuccess)}</td><td>{attr}</td>
+          </tr>
         ))}
+        {snapshots.map((r) => (
+          <tr class={r.state === 'old-snapshot' ? 'stale-row' : undefined}>
+            <th scope="row">{r.label}</th><td>{items[r.id as 'ttf' | 'jkm' | 'charterRate'].source}</td><td>Manual snapshot</td>
+            <td class="nowrap">{fmtDay(r.asOf)}</td><td>{STATE_LABEL[r.state]}</td><td>Not fetched</td><td>See source</td>
+          </tr>
+        ))}
+        <tr><th scope="row">City gas weights</th><td>Eurostat, inland gas consumption 2024 (nrg_cb_gas)</td><td>Fixed</td><td class="nowrap">2024</td><td>Reference</td><td>Not fetched</td><td>Source: Eurostat</td></tr>
+        <tr><th scope="row">Map</th><td>Natural Earth 1:110m land</td><td>Fixed</td><td>n/a</td><td>Reference</td><td>Not fetched</td><td>Public domain</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="muted small">
-    Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>, licensed
-    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The EU temperature is a gas-demand-weighted
-    average of 16 cities, weighted by Eurostat 2024 inland gas consumption. TTF and JKM are not fetched: no licensed
-    price assessments are used.
-  </p>
+  <div class="prose">
+    <p class="muted small">
+      <strong>Daily</strong>: fetched by the pipeline and inside the source's normal publication lag.
+      <strong>Stale</strong>: the last fetch failed, or the data is older than that lag allows. The site then shows the last good
+      value with its date and flags it on the page. <strong>Snapshot</strong>: entered by hand because no free daily source exists.
+      TTF and JKM are licensed assessments, so the site never fetches them; the defaults are indicative levels from public press
+      reports. A snapshot over {SNAPSHOT_OLD_DAYS} days old is flagged.
+    </p>
+    <p class="muted small">
+      Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>, licensed
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The EU temperature is a gas-demand-weighted
+      average of 16 cities, weighted by Eurostat 2024 inland gas consumption.
+    </p>
+    <h3 id="refresh-log">Refresh errors</h3>
+    {log.length ? (
+      <ul class="small">
+        {log.map((e) => <li><span class="nowrap">{fmt(e.at)}</span>, {e.source}: {e.error}</li>)}
+      </ul>
+    ) : (
+      <p class="small">No failed fetches in the log. The pipeline records each failure here, keeps the last good data and marks the source stale.</p>
+    )}
+  </div>
 
   <NetbackMethod id="netback" heading="LNG netback calculator" />
   <p><a href={PAGES.netback.path}>Open the netback calculator</a></p>

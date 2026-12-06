@@ -2,25 +2,21 @@
 import Base from '../layouts/Base.astro';
 import RouteMap from '../components/RouteMap.astro';
 import DataAge from '../components/DataAge.astro';
+import SourceDates from '../components/SourceDates.astro';
 import model from '../../../data/model.json';
-import { assumptionItems, defaultRoutes } from '../lib/assumptions';
+import { defaultRoutes } from '../lib/assumptions';
+import { anyStale } from '../lib/freshness';
 import { netbackFigure, projectionFigure, storageFigure, type LiveFigure } from '../lib/home';
-import { overlayMarket, type MarketFile } from '../lib/market';
 import { AUTHOR, PAGES, websiteJsonLd } from '../lib/pages';
-import { buildStoragePayload, type ModelFile, type StatusFile, type StorageFile, type WeatherFile } from '../lib/storagePayload';
+import { items, sources as sourceRows, status, storage, weather } from '../lib/siteData';
+import { buildStoragePayload, type ModelFile } from '../lib/storagePayload';
 
-const files = import.meta.glob<unknown>('../../public/data/{storage,weather,status,market}.json', { eager: true, import: 'default' });
-const pick = <T,>(name: string) => (Object.entries(files).find(([k]) => k.endsWith(`/${name}.json`))?.[1] ?? null) as T | null;
-const storage = pick<StorageFile>('storage');
-const weather = pick<WeatherFile>('weather');
-const status = pick<StatusFile>('status');
 const payload = storage && weather ? buildStoragePayload(storage, weather, model as unknown as ModelFile, status) : null;
-const items = overlayMarket(assumptionItems, pick<MarketFile>('market'));
 
 const live: (LiveFigure & { href: string; numeric: boolean })[] = [
-  { ...storageFigure(storage), href: PAGES.storage.path, numeric: true },
-  { ...netbackFigure(items, defaultRoutes), href: PAGES.netback.path, numeric: false },
-  { ...projectionFigure(payload), href: PAGES.storage.path, numeric: true },
+  { ...storageFigure(storage), stale: anyStale(sourceRows, ['storage']), href: PAGES.storage.path, numeric: true },
+  { ...netbackFigure(items, defaultRoutes), stale: anyStale(sourceRows, ['henryHub', 'eurusd']), href: PAGES.netback.path, numeric: false },
+  { ...projectionFigure(payload), stale: anyStale(sourceRows, ['storage', 'lng', 'weather']), href: PAGES.storage.path, numeric: true },
 ];
 
 const sources = ['GIE AGSI+', 'GIE ALSI', 'EIA', 'ECB', 'Open-Meteo'];
@@ -49,13 +45,17 @@ const sources = ['GIE AGSI+', 'GIE ALSI', 'EIA', 'ECB', 'Open-Meteo'];
               <span class="live-label">{f.label}</span>
               <span class={`live-value${f.numeric ? ' figure' : ''}`}>{f.value}</span>
               <span class="live-detail">{f.detail}</span>
-              {f.dated && <span class="live-date">{f.dated}</span>}
+              {f.dated && <span class="live-date">{f.stale && <strong class="live-stale">Stale data. </strong>}{f.dated}</span>}
             </a>
           </li>
         ))}
       </ul>
     </div>
   </section>
+
+  <div class="wrap">
+    <SourceDates rows={sourceRows} />
+  </div>
 
   <section class="wrap block" aria-labelledby="tools-title">
     <h2 id="tools-title">The tools</h2>
@@ -104,7 +104,7 @@ const sources = ['GIE AGSI+', 'GIE ALSI', 'EIA', 'ECB', 'Open-Meteo'];
     <ol class="steps">
       <li>
         <h3>Public data, refreshed daily</h3>
-        <p>Storage and LNG send-out from GIE, Henry Hub from the EIA, EUR/USD from the ECB and temperatures from Open-Meteo. Each update is checked first; if a check fails, the last good data stays.</p>
+        <p>Storage and LNG send-out from GIE, Henry Hub from the EIA, EUR/USD from the ECB and temperatures from Open-Meteo. Each update is checked first; if a check fails, the last good data stays and is marked stale. TTF, JKM and the charter rate are manual snapshots, dated as such.</p>
         <ul class="tags" aria-label="Data sources">
           {sources.map((s) => <li>{s}</li>)}
         </ul>
@@ -172,6 +172,7 @@ const sources = ['GIE AGSI+', 'GIE ALSI', 'EIA', 'ECB', 'Open-Meteo'];
   .live-value.figure { font-family: var(--mono); font-weight: 500; }
   .live-detail { font-size: 0.9rem; }
   .live-date { font-size: 0.8rem; color: var(--on-dark-muted); margin-top: 4px; }
+  .live-stale { color: var(--navy); background: #f6edd3; padding: 0 4px; border-radius: 2px; }
 
   .block { padding-top: 36px; padding-bottom: 36px; }
   .block h2 { font-size: 1.6rem; margin: 0 0 16px; }

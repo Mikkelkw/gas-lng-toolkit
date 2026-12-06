@@ -1,7 +1,7 @@
 ---
 /** Storage model, back-test and limitations. Used on the tool page and /methodology. */
 import model from '../../../data/model.json';
-import { DELIVERABILITY_PCT, asymmetryNote, backtestErrors, noiseFloorPp } from '../lib/storage';
+import { DELIVERABILITY_PCT, asymmetryNote, backtestErrors, noiseFloorPp, winterToDateNote, type WinterToDate } from '../lib/storage';
 
 interface Props {
   id?: string;
@@ -15,6 +15,8 @@ const errors = backtestErrors(bt.cases, `${Number(bt.winter.slice(0, 4)) + 1}-03
 const longest = errors[errors.length - 1];
 const noisePp = wgv ? (100 * model.fit.rmseTwh) / wgv : 0;
 const floorOct = longest ? noiseFloorPp(noisePp, longest.daysLeft) : 0;
+const wtd = (model as { winterToDate?: WinterToDate | null }).winterToDate ?? null;
+const wtdNote = wtd ? winterToDateNote(wtd) : '';
 const f2 = (v: number) => v.toFixed(2);
 const sign = (v: number, d = 1) => (v > 0 ? `+${v.toFixed(d)}` : v < 0 ? `−${Math.abs(v).toFixed(d)}` : v.toFixed(d));
 const fmtDate = (iso: string) =>
@@ -68,6 +70,31 @@ const fmtDate = (iso: string) =>
     Error = projected minus actual storage on 31 March. Positive means the model left too much gas in storage. With actual weather the
     model still under-predicted withdrawals that winter, so treat projections as a stress test, not a forecast.
   </p>
+  {wtd && (
+    <>
+      <h3 id="winter-to-date">This winter so far: {wtd.winter}</h3>
+      <p>
+        The same model, unchanged, run from 1 October to gas day {fmtDate(wtd.end)} ({wtd.days} days). This winter is not in
+        the fit, so this is an out-of-sample check. Actual storage on {fmtDate(wtd.end)}: {wtd.actualTwh} TWh ({wtd.actualPct}% full).
+      </p>
+      <div class="table-wrap" role="region" aria-label="Winter to date check" tabindex="0">
+        <table class="sources">
+          <thead>
+            <tr><th scope="col">Run</th><th scope="col" class="num">Projected (TWh)</th><th scope="col" class="num">Error (TWh)</th><th scope="col" class="num">Error (pp)</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Actual weather and LNG</th><td class="num">{wtd.actualWeather.projectedTwh}</td><td class="num">{sign(wtd.actualWeather.errorTwh)}</td><td class="num">{sign(wtd.actualWeather.errorPp)}</td></tr>
+            <tr><th scope="row">Normal weather</th><td class="num">{wtd.normalWeather.projectedTwh}</td><td class="num">{sign(wtd.normalWeather.errorTwh)}</td><td class="num">{sign(wtd.normalWeather.errorPp)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small">
+        Error = projected minus actual storage on {fmtDate(wtd.end)}. {wtdNote} Rerun daily with the data refresh. The LNG
+        term uses this winter's average so far. The likely range still uses the complete back-test above.
+      </p>
+    </>
+  )}
+
   <h3>Likely range</h3>
   <p>
     The headline and the preset table show a likely range around the projection, in percentage points of working gas

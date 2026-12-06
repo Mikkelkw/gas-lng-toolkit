@@ -92,3 +92,4 @@ table.sources { min-width: 640px; }
 .price-age { margin: 0 0 8px; font-size: 0.8rem; color: var(--muted); border-left: 4px solid var(--line); padding: 4px 8px; }
 .price-age.stale { background: #f6edd3; border-left-color: var(--brass); color: var(--ink); }
 .note-line { margin: 0 0 8px; font-size: 0.875rem; color: var(--muted); }
+tr.stale-row > * { background: #f6edd3; }

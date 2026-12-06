@@ -32,6 +32,8 @@ describe('redirects (SPEC 11.3)', () => {
     expect(isOffCanonicalHost('lngtoolkit.com')).toBe(false);
     expect(isOffCanonicalHost('notlngtoolkit.com')).toBe(false);
     expect(legacyPath('/netback/')).toBe('/lng-netback-calculator/');
+    expect(legacyPath('/learn/')).toBe('/learn/lng-trading-basics/');
+    expect(legacyPath('/learn/lng-trading-basics/')).toBeNull();
     expect(legacyPath('/netbacks')).toBeNull();
     expect(legacyPath('/')).toBeNull();
   });

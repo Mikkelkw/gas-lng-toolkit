@@ -28,9 +28,9 @@ Outputs in `site/public/data/`:
 | `market.json` | Latest Henry Hub and EUR/USD with dates | EIA, ECB |
 | `storage.json` | EU storage TWh, % full, net withdrawal TWh/d, LNG send-out TWh/d, daily from 2015-10-01 | GIE AGSI+, GIE ALSI |
 | `weather.json` | Gas-demand-weighted EU mean temperature, observed from 2015-10-01 plus 16-day forecast | Open-Meteo |
-| `status.json` | Last attempt, last success and error per output | pipeline |
+| `status.json` | Last attempt, last success and error per output, plus `log`: the last 20 failures, newest first | pipeline |
 
-Failure handling: each output is validated (freshness, no gaps, no shrinking history, value ranges) before an atomic write. On any failure the previous file is kept unchanged and the error is recorded in `status.json`.
+Failure handling: each output is validated (freshness, no gaps, no shrinking history, value ranges) before an atomic write. On any failure (any exception, not only expected ones) the previous file is kept unchanged, the error is recorded in `status.json` and appended to its `log`, and the other sources still run. The daily workflow then fails its last step with an annotation per failed source, so GitHub emails the owner. The site marks a failed source "Stale" on every page that uses it (`site/src/lib/freshness.ts`) and lists the log on /methodology.
 
 ## Endpoints used
 
@@ -74,3 +74,5 @@ Each endpoint is recorded after reading the provider's documentation.
 ### Eurostat (city weights, one-off)
 
 - `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nrg_cb_gas?format=JSON&lang=EN&nrg_bal=IC_CAL&siec=G3000&unit=TJ_GCV&time=2024`, retrieved 2026-11-21. Used only to set the weights in `data/city_weights.json`.
+
+`model.py` also writes `winterToDate`: the fitted model run from 1 October of the winter in progress to the latest gas day, with actual and normal weather, compared with actual storage. It is an out-of-sample check (the winter is not in the fit).

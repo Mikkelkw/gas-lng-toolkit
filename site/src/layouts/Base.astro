@@ -1,5 +1,5 @@
 ---
-import { LINKEDIN_URL, NAV, PAGES, SITE_NAME, canonical, type PageMeta } from '../lib/pages';
+import { LINKEDIN_URL, NAV, OG_IMAGE, PAGES, SITE_NAME, canonical, type PageMeta } from '../lib/pages';
 // Self-hosted fonts (Fontsource, latin subset only). No external font CDN.
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-600.css';
@@ -11,12 +11,17 @@ import frauncesUrl from '@fontsource/fraunces/files/fraunces-latin-600-normal.wo
 import CompassMark from '../components/CompassMark.astro';
 
 interface Props {
-  page: keyof typeof PAGES;
+  page?: keyof typeof PAGES;
+  /** For pages outside PAGES (the 404 page). */
+  meta?: PageMeta;
+  /** Keep the page out of search results. */
+  noindex?: boolean;
   /** Full-bleed page: sections set their own width (landing page). */
   full?: boolean;
 }
-const meta: PageMeta = PAGES[Astro.props.page];
+const meta: PageMeta = Astro.props.meta ?? PAGES[Astro.props.page ?? 'home'];
 const url = canonical(meta.path);
+const ogImage = canonical(OG_IMAGE.path);
 const here = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 ---
 <!doctype html>
@@ -26,7 +31,7 @@ const here = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.ur
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{meta.title}</title>
     <meta name="description" content={meta.description} />
-    <link rel="canonical" href={url} />
+    {Astro.props.noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url} />}
     <link rel="preload" href={interUrl} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={frauncesUrl} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
@@ -44,7 +49,14 @@ const here = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.ur
     <meta property="og:description" content={meta.description} />
     <meta property="og:url" content={url} />
     <meta property="og:locale" content="en_GB" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content={String(OG_IMAGE.width)} />
+    <meta property="og:image:height" content={String(OG_IMAGE.height)} />
+    <meta property="og:image:alt" content={OG_IMAGE.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={OG_IMAGE.alt} />
     <meta name="twitter:title" content={meta.title} />
     <meta name="twitter:description" content={meta.description} />
     <slot name="head" />
@@ -68,7 +80,7 @@ const here = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.ur
     </main>
     <footer class="site-footer dark">
       <div class="wrap">
-        <p>Not investment advice. Data: GIE AGSI+ / ALSI, EIA, ECB, Open-Meteo (CC BY 4.0). Built by Mikkel Wahl.</p>
+        <p>Not investment advice. Data: GIE AGSI+ / ALSI, EIA, ECB, Open-Meteo (CC BY 4.0), Eurostat. Map: Natural Earth. TTF, JKM and charter defaults are manual snapshots. Built by Mikkel Wahl.</p>
         <p class="suggest">Missing something? Suggest a feature on&nbsp;<a href={LINKEDIN_URL} target="_blank" rel="noopener">LinkedIn</a>.</p>
       </div>
     </footer>

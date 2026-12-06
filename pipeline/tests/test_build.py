@@ -115,6 +115,21 @@ def test_run_step_rejects_invalid_data_and_keeps_file(tmp_path, fake_sources):
     assert path.read_text(encoding="utf-8") == before
 
 
+def test_run_step_logs_failures_and_survives_unexpected_errors(tmp_path):
+    path = tmp_path / "market.json"
+    build.write_json_atomic(path, {"updated": "2026-11-20T05:00:00+00:00"})
+    status = {"log": [{"at": f"old-{i}", "source": "storage", "error": "x"} for i in range(25)]}
+
+    def boom(prev):
+        raise AttributeError("unexpected shape")  # not one of the expected error types
+
+    assert build.run_step("market", path, boom, status) is False
+    assert status["market"]["ok"] is False and status["market"]["error"] == "AttributeError: unexpected shape"
+    assert status["log"][0] == {"at": status["market"]["lastAttempt"], "source": "market", "error": "AttributeError: unexpected shape"}
+    assert len(status["log"]) == build.LOG_SIZE
+    assert json.loads(path.read_text(encoding="utf-8")) == {"updated": "2026-11-20T05:00:00+00:00"}  # last good kept
+
+
 def test_write_json_atomic_leaves_no_temp_files(tmp_path):
     p = tmp_path / "x.json"
     build.write_json_atomic(p, {"a": 1})

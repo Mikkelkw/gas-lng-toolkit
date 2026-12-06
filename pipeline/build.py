@@ -232,11 +232,22 @@ def run_step(name: str, path: Path, builder: Callable[[dict | None], dict], stat
         entry.update(lastSuccess=entry["lastAttempt"], ok=True, error=None)
         print(f"[ok]   {name}: written to {path.name}")
         return True
-    except (FetchError, ValidationError, KeyError, ValueError, TypeError) as e:
-        entry.update(ok=False, error=f"{type(e).__name__}: {e}")
+    except Exception as e:  # noqa: BLE001  any failure in one source must not stop the others
+        msg = f"{type(e).__name__}: {e}"[:300]
+        entry.update(ok=False, error=msg)
+        log_failure(status, name, entry["lastAttempt"], msg)
         kept = f"kept previous file ({prev.get('updated', 'unknown date')})" if prev else "no previous file"
-        print(f"[FAIL] {name}: {e}; {kept}", file=sys.stderr)
+        print(f"[FAIL] {name}: {msg}; {kept}", file=sys.stderr)
         return False
+
+
+LOG_SIZE = 20
+
+
+def log_failure(status: dict, source: str, at: str, error: str) -> None:
+    """Keep the most recent failures, newest first, in status.json (shown on /methodology)."""
+    log = [e for e in status.get("log", []) if isinstance(e, dict)]
+    status["log"] = ([{"at": at, "source": source, "error": error}] + log)[:LOG_SIZE]
 
 
 def main(argv: list[str] | None = None) -> int:
